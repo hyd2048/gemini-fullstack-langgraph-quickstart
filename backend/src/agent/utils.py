@@ -1,6 +1,12 @@
 from typing import Any, Dict, List
 from langchain_core.messages import AnyMessage, AIMessage, HumanMessage
+import requests
+from loguru import logger
+import os
+from dotenv import load_dotenv
+from fastapi import HTTPException
 
+load_dotenv()
 
 def get_research_topic(messages: List[AnyMessage]) -> str:
     """
@@ -164,3 +170,34 @@ def get_citations(response, resolved_urls_map):
                     pass
         citations.append(citation)
     return citations
+
+def search_with_serpapi(query: str, api_key: str, engine: str):
+    """
+    Search with SerpAPI and return the contexts.
+    """
+    params = {
+        "api_key": api_key,
+        "q": query,
+        "engine": engine,
+        "num": os.getenv("REFERENCE_COUNT", "10"),
+    }
+    
+    response = requests.get(
+        "https://serpapi.com/search",
+        params=params,
+        timeout=int(os.getenv("DEFAULT_SEARCH_ENGINE_TIMEOUT", "30"))
+    )
+    
+    if not response.ok:
+        print(f"{response.status_code} {response.text}")
+        raise HTTPException(response.status_code, "Search engine error.")
+    
+    json_content = response.json()
+    
+    try:
+        contexts = json_content["organic_results"][:int(os.getenv("REFERENCE_COUNT", "10"))]
+    except KeyError:
+        print(f"Error encountered: {json_content}")
+        return []
+    
+    return contexts
