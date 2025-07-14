@@ -26,7 +26,7 @@ from agent.utils import (
     insert_citation_markers,
     resolve_urls,
     search_with_serpapi,
-    repair_json_output
+    search_with_tavily
 )
 from langchain_openai import ChatOpenAI
 from loguru import logger
@@ -92,33 +92,51 @@ def continue_to_web_research(state: QueryGenerationState):
 
 
 def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
-    """LangGraph node that performs web research using SerpAPI."""
+    """LangGraph node that performs web research"""
     configurable = Configuration.from_runnable_config(config)
     query = state["search_query"]
     
-    # 获取 SerpAPI 配置
-    search_api_key = os.getenv("SERPAPI_API_KEY")
-    
+    # # 获取 SerpAPI API Key
+    # search_api_key = os.getenv("SERPAPI_API_KEY")
+
+    # 获取 Tavily API Key
+    search_api_key = os.getenv("TAVILY_API_KEY")
+
     if not search_api_key:
-        logger.error("SerpAPI key not found. Please set SERPAPI_API_KEY environment variable.")
+        logger.error("API key not found. Please set API_KEY environment variable.")
         return {
             "sources_gathered": [],
             "search_query": [query],
             "web_research_result": [f"搜索配置错误：无法执行查询 '{query}'"],
         }
     
-    # 执行 SerpAPI 搜索
-    results = search_with_serpapi(query, search_api_key, "google")
+    # # 执行 SerpAPI 搜索
+    # results = search_with_serpapi(query, search_api_key, "google")
+
+    # 执行 Tavily 搜索
+    results = search_with_tavily(query, search_api_key)
     
     # 格式化搜索结果
     formatted_lines = []
     sources_gathered = []
     
+    # for res in results:
+    #     title = res.get("title", "")
+    #     href = res.get("link", "")
+    #     body = res.get("snippet", "")
+        
+    #     formatted_lines.append(f"{title}: {body} ({href})")
+    #     sources_gathered.append({
+    #         "label": title,
+    #         "short_url": href,
+    #         "value": href
+    #     })
+
     for res in results:
         title = res.get("title", "")
-        href = res.get("link", "")
-        body = res.get("snippet", "")
-        
+        href = res.get("url", "")
+        body = res.get("content", "")
+
         formatted_lines.append(f"{title}: {body} ({href})")
         sources_gathered.append({
             "label": title,

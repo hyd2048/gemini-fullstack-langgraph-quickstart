@@ -201,3 +201,40 @@ def search_with_serpapi(query: str, api_key: str, engine: str):
         return []
     
     return contexts
+
+def search_with_tavily(query: str, api_key: str) -> List[Dict]:
+    """
+    Search with Tavily API and return the formatted results.
+    """
+    url = "https://api.tavily.com/search"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
+
+    payload = {
+        "query": query,
+        "auto_parameters": False,
+        "topic": "general",
+        "search_depth": "basic",
+        "chunks_per_source": 3,
+        "max_results": int(os.getenv("REFERENCE_COUNT", "10")),
+        "days": 7,
+        "include_answer": True,
+        "include_raw_content": True,
+        "include_images": False,
+        "include_image_descriptions": False,
+        "include_favicon": False,
+        "include_domains": [],
+        "exclude_domains": [],
+        "country": None
+    }
+
+    response = requests.post(url, headers=headers, json=payload, timeout=int(os.getenv("DEFAULT_SEARCH_ENGINE_TIMEOUT", "30")))
+
+    if not response.ok:
+        print(f"{response.status_code} {response.text}")
+        raise Exception(f"Tavily search failed with code {response.status_code}")
+
+    json_content = response.json()
+    return json_content.get("results", [])
