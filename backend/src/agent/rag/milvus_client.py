@@ -1,7 +1,7 @@
 from loguru import logger
 from pymilvus import MilvusClient, DataType
 from pymilvus.exceptions import MilvusException
-from milvus_config import custom_schema_template,  custom_index_template
+from agent.rag.milvus_config import custom_schema_template,  custom_index_template
 import requests
 from typing import List, Dict
 from dotenv import load_dotenv

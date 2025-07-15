@@ -1,21 +1,28 @@
-from milvus_client import MilvusHandler
+from agent.rag.milvus_client import MilvusHandler
 import json
 from loguru import logger
 from typing import List, Dict
+from agent.rag.rag_config import COLLECTION_NAME, THRESHOLD, TOPK, TOPN
 
 
 class Retriver():
     def __init__(self, 
-                 collection_name: str,
-                 threshold: float,
-                 topK: int,
-                 topN: int):
+                 collection_name: str = COLLECTION_NAME,
+                 threshold: float = THRESHOLD,
+                 topK: int = TOPK,
+                 topN: int = TOPN):
         self.milvus_client = MilvusHandler(collection_name)
         self.threshold = threshold
         self.topK = topK
         self.topN = topN
+
+    def __call__(self, query: str):
+        embedding_result = self._embedding(query) 
+        rerank_result = self._rerank(query, embedding_result)
         
-    def _embedding(self, query: str = None):
+        return rerank_result
+        
+    def _embedding(self, query: str):
         # 检查必填参数
         required_params = {
             "query": query
@@ -42,7 +49,7 @@ class Retriver():
                 
         return all_search_result
     
-    def _rerank(self, query: str = None, embedding_result: List[Dict] = None):
+    def _rerank(self, query: str, embedding_result: List[Dict]):
         all_save_result = []
 
         if embedding_result == []:
@@ -73,12 +80,7 @@ class Retriver():
         return all_save_result
 
 if __name__ == "__main__":
-    retriver = Retriver(
-        collection_name="test",
-        threshold=0.5,
-        topK=20,
-        topN=10
-    )
+    retriver = Retriver()
 
     query = "epitaxy of Ge-Sb-Te phase-change memory alloys"
 

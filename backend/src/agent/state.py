@@ -15,6 +15,9 @@ class OverallState(TypedDict):
     search_query: Annotated[list, operator.add]
     web_research_result: Annotated[list, operator.add]
     sources_gathered: Annotated[list, operator.add]
+    local_knowledge_enabled: bool
+    local_knowledge_result: Annotated[list, operator.add]
+    local_sources_gathered: Annotated[list, operator.add]
     initial_search_query_count: int
     max_research_loops: int
     research_loop_count: int
@@ -42,6 +45,9 @@ class WebSearchState(TypedDict):
     search_query: str
     id: str
 
+class LocalKnowledgeState(TypedDict):
+    search_query: str
+    id: str
 
 @dataclass(kw_only=True)
 class SearchStateOutput:

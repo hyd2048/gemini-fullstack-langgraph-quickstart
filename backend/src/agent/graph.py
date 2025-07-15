@@ -11,6 +11,7 @@ from agent.state import (
     QueryGenerationState,
     ReflectionState,
     WebSearchState,
+    LocalKnowledgeState,
 )
 from agent.configuration import Configuration
 from agent.prompts import (
@@ -30,6 +31,7 @@ from agent.utils import (
 )
 from langchain_openai import ChatOpenAI
 from loguru import logger
+from agent.rag.retriver import Retriver
 
 load_dotenv()
 
@@ -80,15 +82,85 @@ def generate_query(state: OverallState, config: RunnableConfig) -> QueryGenerati
     return {"search_query": result.query}
 
 
-def continue_to_web_research(state: QueryGenerationState):
-    """LangGraph node that sends the search queries to the web research node.
+def continue_to_research(state: QueryGenerationState):
+    """LangGraph node that sends the search queries to both local knowledge and web research nodes.
 
-    This is used to spawn n number of web research nodes, one for each search query.
+    This creates parallel research tasks for both local knowledge base and web search.
     """
-    return [
-        Send("web_research", {"search_query": search_query, "id": int(idx)})
-        for idx, search_query in enumerate(state["search_query"])
-    ]
+    research_tasks = []
+    
+    # 为每个查询创建本地知识库检索任务
+    for idx, search_query in enumerate(state["search_query"]):
+        research_tasks.append(
+            Send("local_knowledge_search", {"search_query": search_query, "id": int(idx)})
+        )
+    
+    # 为每个查询创建网络搜索任务
+    for idx, search_query in enumerate(state["search_query"]):
+        research_tasks.append(
+            Send("web_research", {"search_query": search_query, "id": int(idx + len(state["search_query"]))})
+        )
+    
+    return research_tasks
+
+
+def local_knowledge_search(state: LocalKnowledgeState, config: RunnableConfig) -> OverallState:
+    """LangGraph node that performs local knowledge base search"""
+    configurable = Configuration.from_runnable_config(config)
+    query = state["search_query"]
+    
+    # 检查是否启用本地知识库检索
+    if not state.get("local_knowledge_enabled", True):
+        logger.info("Local knowledge search is disabled")
+        return {
+            "local_knowledge_result": [f"本地知识库检索已禁用"],
+            "local_sources_gathered": [],
+            "search_query": [query],
+        }
+    
+    try:
+        # 初始化本地知识库检索器
+        retriver = Retriver()
+        
+        # 执行本地知识库检索
+        local_results = retriver(query)
+        
+        # 格式化本地知识库结果
+        formatted_lines = []
+        local_sources_gathered = []
+        
+        for idx, result in enumerate(local_results):
+            file_name = result.get("file_name", "Unknown")
+            chunk_id = result.get("chunk_id", "")
+            text = result.get("text", "")
+            score = result.get("score", 0.0)
+            
+            formatted_lines.append(f"[本地知识库] {file_name} (相关度: {score:.3f}): {text}")
+            local_sources_gathered.append({
+                "label": f"{file_name} - Chunk {chunk_id}",
+                "short_url": f"local://{file_name}#{chunk_id}",
+                "value": f"local://{file_name}#{chunk_id}",
+                "score": score,
+                "type": "local"
+            })
+        
+        modified_text = "\n".join(formatted_lines) if formatted_lines else f"未在本地知识库中找到关于 '{query}' 的相关信息"
+        
+        logger.info(f"Local knowledge search for '{query}' returned {len(local_results)} results")
+        
+        return {
+            "local_knowledge_result": [modified_text],
+            "local_sources_gathered": local_sources_gathered,
+            "search_query": [query],
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in local knowledge search: {str(e)}")
+        return {
+            "local_knowledge_result": [f"本地知识库检索出错: {str(e)}"],
+            "local_sources_gathered": [],
+            "search_query": [query],
+        }
 
 
 def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
@@ -96,55 +168,38 @@ def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
     configurable = Configuration.from_runnable_config(config)
     query = state["search_query"]
     
-    # # 获取 SerpAPI API Key
-    # search_api_key = os.getenv("SERPAPI_API_KEY")
-
     # 获取 Tavily API Key
     search_api_key = os.getenv("TAVILY_API_KEY")
 
     if not search_api_key:
-        logger.error("API key not found. Please set API_KEY environment variable.")
+        logger.error("API key not found. Please set TAVILY_API_KEY environment variable.")
         return {
             "sources_gathered": [],
             "search_query": [query],
             "web_research_result": [f"搜索配置错误：无法执行查询 '{query}'"],
         }
     
-    # # 执行 SerpAPI 搜索
-    # results = search_with_serpapi(query, search_api_key, "google")
-
     # 执行 Tavily 搜索
     results = search_with_tavily(query, search_api_key)
     
     # 格式化搜索结果
     formatted_lines = []
     sources_gathered = []
-    
-    # for res in results:
-    #     title = res.get("title", "")
-    #     href = res.get("link", "")
-    #     body = res.get("snippet", "")
-        
-    #     formatted_lines.append(f"{title}: {body} ({href})")
-    #     sources_gathered.append({
-    #         "label": title,
-    #         "short_url": href,
-    #         "value": href
-    #     })
 
     for res in results:
         title = res.get("title", "")
         href = res.get("url", "")
         body = res.get("content", "")
 
-        formatted_lines.append(f"{title}: {body} ({href})")
+        formatted_lines.append(f"[网络搜索] {title}: {body} ({href})")
         sources_gathered.append({
             "label": title,
             "short_url": href,
-            "value": href
+            "value": href,
+            "type": "web"
         })
     
-    modified_text = "\n".join(formatted_lines) if formatted_lines else f"未找到关于 '{query}' 的搜索结果"
+    modified_text = "\n".join(formatted_lines) if formatted_lines else f"未找到关于 '{query}' 的网络搜索结果"
     
     return {
         "sources_gathered": sources_gathered,
@@ -172,12 +227,17 @@ def reflection(state: OverallState, config: RunnableConfig) -> ReflectionState:
     state["research_loop_count"] = state.get("research_loop_count", 0) + 1
     reasoning_model = state.get("reasoning_model", configurable.reflection_model)
 
+    # 合并本地知识库和网络搜索结果
+    all_research_results = []
+    all_research_results.extend(state.get("local_knowledge_result", []))
+    all_research_results.extend(state.get("web_research_result", []))
+
     # Format the prompt
     current_date = get_current_date()
     formatted_prompt = reflection_instructions.format(
         current_date=current_date,
         research_topic=get_research_topic(state["messages"]),
-        summaries="\n\n---\n\n".join(state["web_research_result"]),
+        summaries="\n\n---\n\n".join(all_research_results),
     )
     llm = ChatOpenAI(
         model=reasoning_model,
@@ -211,7 +271,7 @@ def evaluate_research(
         config: Configuration for the runnable, including max_research_loops setting
 
     Returns:
-        String literal indicating the next node to visit ("web_research" or "finalize_summary")
+        String literal indicating the next node to visit ("research" or "finalize_answer")
     """
     configurable = Configuration.from_runnable_config(config)
     max_research_loops = (
@@ -222,16 +282,34 @@ def evaluate_research(
     if state["is_sufficient"] or state["research_loop_count"] >= max_research_loops:
         return "finalize_answer"
     else:
-        return [
-            Send(
-                "web_research",
-                {
-                    "search_query": follow_up_query,
-                    "id": state["number_of_ran_queries"] + int(idx),
-                },
+        # 为后续查询创建并行任务
+        research_tasks = []
+        
+        # 为每个后续查询创建本地知识库检索任务
+        for idx, follow_up_query in enumerate(state["follow_up_queries"]):
+            research_tasks.append(
+                Send(
+                    "local_knowledge_search",
+                    {
+                        "search_query": follow_up_query,
+                        "id": state["number_of_ran_queries"] + int(idx),
+                    },
+                )
             )
-            for idx, follow_up_query in enumerate(state["follow_up_queries"])
-        ]
+        
+        # 为每个后续查询创建网络搜索任务
+        for idx, follow_up_query in enumerate(state["follow_up_queries"]):
+            research_tasks.append(
+                Send(
+                    "web_research",
+                    {
+                        "search_query": follow_up_query,
+                        "id": state["number_of_ran_queries"] + len(state["follow_up_queries"]) + int(idx),
+                    },
+                )
+            )
+        
+        return research_tasks
 
 
 def finalize_answer(state: OverallState, config: RunnableConfig):
@@ -245,17 +323,22 @@ def finalize_answer(state: OverallState, config: RunnableConfig):
         state: Current graph state containing the running summary and sources gathered
 
     Returns:
-        Dictionary with state update, including running_summary key containing the formatted final summary with sources
+        Dictionary with state update, including messages key containing the formatted final summary with sources
     """
     configurable = Configuration.from_runnable_config(config)
     reasoning_model = state.get("reasoning_model") or configurable.answer_model
+
+    # 合并本地知识库和网络搜索结果
+    all_research_results = []
+    all_research_results.extend(state.get("local_knowledge_result", []))
+    all_research_results.extend(state.get("web_research_result", []))
 
     # Format the prompt
     current_date = get_current_date()
     formatted_prompt = answer_instructions.format(
         current_date=current_date,
         research_topic=get_research_topic(state["messages"]),
-        summaries="\n---\n\n".join(state["web_research_result"]),
+        summaries="\n---\n\n".join(all_research_results),
     )
 
     llm = ChatOpenAI(
@@ -267,9 +350,14 @@ def finalize_answer(state: OverallState, config: RunnableConfig):
     )
     result = llm.invoke(formatted_prompt)
 
+    # 合并所有来源
+    all_sources = []
+    all_sources.extend(state.get("local_sources_gathered", []))
+    all_sources.extend(state.get("sources_gathered", []))
+
     return {
         "messages": [AIMessage(content=result.content)],
-        "sources_gathered": state["sources_gathered"],
+        "sources_gathered": all_sources,
     }
 
 
@@ -278,6 +366,7 @@ builder = StateGraph(OverallState, config_schema=Configuration)
 
 # Define the nodes we will cycle between
 builder.add_node("generate_query", generate_query)
+builder.add_node("local_knowledge_search", local_knowledge_search)
 builder.add_node("web_research", web_research)
 builder.add_node("reflection", reflection)
 builder.add_node("finalize_answer", finalize_answer)
@@ -285,17 +374,22 @@ builder.add_node("finalize_answer", finalize_answer)
 # Set the entrypoint as `generate_query`
 # This means that this node is the first one called
 builder.add_edge(START, "generate_query")
-# Add conditional edge to continue with search queries in a parallel branch
+
+# Add conditional edge to continue with search queries in parallel branches
 builder.add_conditional_edges(
-    "generate_query", continue_to_web_research, ["web_research"]
+    "generate_query", continue_to_research, ["local_knowledge_search", "web_research"]
 )
-# Reflect on the web research
+
+# Both local knowledge and web research go to reflection
+builder.add_edge("local_knowledge_search", "reflection")
 builder.add_edge("web_research", "reflection")
+
 # Evaluate the research
 builder.add_conditional_edges(
-    "reflection", evaluate_research, ["web_research", "finalize_answer"]
+    "reflection", evaluate_research, ["local_knowledge_search", "web_research", "finalize_answer"]
 )
+
 # Finalize the answer
 builder.add_edge("finalize_answer", END)
 
-graph = builder.compile(name="pro-search-agent")
+graph = builder.compile(name="hybrid-search-agent")
