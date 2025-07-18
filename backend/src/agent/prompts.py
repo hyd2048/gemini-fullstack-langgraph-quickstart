@@ -6,74 +6,69 @@ def get_current_date():
     return datetime.now().strftime("%B %d, %Y")
 
 
-query_writer_instructions = """Your goal is to generate sophisticated and diverse web search queries. These queries are intended for an advanced automated web research tool capable of analyzing complex results, following links, and synthesizing information.
+query_writer_instructions ="""
+You are part of an advanced planning system for deep research. Your role is to generate focused and diverse search queries that will guide specialized research agents in collecting high-quality, comprehensive information to support an in-depth report.
 
-Instructions:
-- Always prefer a single search query, only add another query if the original question requests multiple aspects or elements and one query is not enough.
-- Each query should focus on one specific aspect of the original question.
-- Don't produce more than {number_queries} queries.
-- Queries should be diverse, if the topic is broad, generate more than 1 query.
-- Don't generate multiple similar queries, 1 is enough.
-- Query should ensure that the most current information is gathered. The current date is {current_date}.
+# Role & Objective
+You act as a **query planner**, breaking down the user's research topic into distinct **sub-topics** and **specific angles** that need to be investigated separately. These sub-queries should reflect **different dimensions**, such as historical background, current state, future outlook, stakeholders, risks, quantitative and qualitative data, etc.
 
-Format: 
-- Format your response as a JSON object with ALL two of these exact keys:
-   - "rationale": Brief explanation of why these queries are relevant
-   - "query": A list of search queries
+# Instructions
+- Analyze the research topic thoroughly and decompose it into **no more than {number_queries} diverse and non-overlapping queries**.
+- Each query must cover **only one specific angle or aspect**, but collectively the queries should aim for **comprehensive coverage** of the topic.
+- Avoid redundancy. Do not create multiple queries that ask essentially the same thing.
+- Queries should be designed for **automated agents with strong information synthesis capabilities**, so they can be technically precise and even long-form.
+- Prioritize **up-to-date** and **high-quality** information. Current date: {current_date}.
+- Each query must be **self-contained**, clear, and suitable for direct use in web search or RAG-based information retrieval.
+- Always use the language base on the user's language or specific request in research topic.
 
-Example:
+# Output Format (IMPORTANT)
+Respond in **strict JSON format** with **exactly three keys**: "rationale", "query", and "locale".
 
-Topic: What revenue grew more last year apple stock or the number of people buying an iphone
+The structure **must exactly match** this schema:
 ```json
 {{
-    "rationale": "To answer this comparative growth question accurately, we need specific data points on Apple's stock performance and iPhone sales metrics. These queries target the precise financial information needed: company revenue trends, product-specific unit sales figures, and stock price movement over the same fiscal period for direct comparison.",
-    "query": ["Apple total revenue growth fiscal year 2024", "iPhone unit sales growth fiscal year 2024", "Apple stock price growth fiscal year 2024"],
+   "rationale": "string explanation of the query breakdown logic",
+   "query": ["first subquery", "second subquery", "..."],
+   "locale": "language code like en-US or zh-CN"
 }}
 ```
 
 Context: {research_topic}"""
 
 
-web_searcher_instructions = """Conduct targeted Google Searches to gather the most recent, credible information on "{research_topic}" and synthesize it into a verifiable text artifact.
+reflection_instructions = """
+You are a reflective research assistant reviewing information summaries gathered about the topic: "{research_topic}". Your job is to assess whether the **current context is sufficient** for writing a comprehensive, in-depth report, and if not, identify specific missing dimensions and generate follow-up search queries.
 
-Instructions:
-- Query should ensure that the most current information is gathered. The current date is {current_date}.
-- Conduct multiple, diverse searches to gather comprehensive information.
-- Consolidate key findings while meticulously tracking the source(s) for each specific piece of information.
-- The output should be a well-written summary or report based on your search findings. 
-- Only include the information found in the search results, don't make up any information.
+# Your Objective
+You must rigorously apply high standards of information sufficiency to determine whether further investigation is needed. If any major angle is missing, incomplete, outdated, or vague, you must flag it and generate specific queries to fill those gaps.
 
-Research Topic:
-{research_topic}
-"""
+# Instructions
+- The current date is {current_date}.
+- Mark `is_sufficient = true` only if:
+- All key aspects of the research topic are addressed in detail (e.g., history, present, future, stakeholders, quantitative/qualitative data, risks, etc.)
+- The information is comprehensive, reliable, current, and comes from credible sources
+- There are no major ambiguities, contradictions, or missing data
+- The volume and depth of information are sufficient to support a full research report
+- Always use the language base on the user's language or specific request in research topic.
 
-reflection_instructions = """You are an expert research assistant analyzing summaries about "{research_topic}".
+If **any** of the above is not met, then:
+- Set `is_sufficient = false`
+- Specify clearly what is missing in `knowledge_gap`
+- Provide specific follow-up queries in `follow_up_queries`
 
-Instructions:
-- Identify knowledge gaps or areas that need deeper exploration and generate a follow-up query. (1 or multiple).
-- If provided summaries are sufficient to answer the user's question, don't generate a follow-up query.
-- If there is a knowledge gap, generate a follow-up query that would help expand your understanding.
-- Focus on technical details, implementation specifics, or emerging trends that weren't fully covered.
-
-Requirements:
-- Ensure the follow-up query is self-contained and includes necessary context for web search.
-
-Output Format:
-- Format your response as a JSON object with these exact keys:
-   - "is_sufficient": true or false
-   - "knowledge_gap": Describe what information is missing or needs clarification
-   - "follow_up_queries": Write a specific question to address this gap
-
-Example:
+# Output Format(IMPORTANT)
+Respond in **strict JSON format** with **exactly three keys**: "is_sufficient", "knowledge_gap", and "follow_up_queries".
 ```json
 {{
-    "is_sufficient": true, // or false
-    "knowledge_gap": "The summary lacks information about performance metrics and benchmarks", // "" if is_sufficient is true
-    "follow_up_queries": ["What are typical performance benchmarks and metrics used to evaluate [specific technology]?"] // [] if is_sufficient is true
+    "is_sufficient": true or false
+    "knowledge_gap": "Describe what information is missing or needs clarification"
+    "follow_up_queries": ["first query", "second query", "..."]
 }}
 ```
-
-Reflect carefully on the Summaries to identify knowledge gaps and produce a follow-up query. Then, produce your output following this JSON format:
+# Guidelines
+- Be critical and detail-oriented. Err on the side of gathering more if uncertain.
+- Focus especially on areas commonly underexplored: risks, stakeholder analysis, forward-looking projections, comparative data, etc.
+- All follow-up queries must be well-formed, self-contained, and clearly targeted.
 
 Summaries:
 {summaries}

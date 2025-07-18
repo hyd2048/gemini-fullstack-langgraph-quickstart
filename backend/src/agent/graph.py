@@ -17,7 +17,6 @@ from agent.configuration import Configuration
 from agent.prompts import (
     get_current_date,
     query_writer_instructions,
-    web_searcher_instructions,
     reflection_instructions,
     answer_instructions,
 )
@@ -77,8 +76,11 @@ def generate_query(state: OverallState, config: RunnableConfig) -> QueryGenerati
     )
 
     # Generate the search queries
-    structured_llm = llm.with_structured_output(SearchQueryList, method="json_mode")
+    structured_llm = llm.with_structured_output(SearchQueryList)
     result = structured_llm.invoke(formatted_prompt)
+
+    # 设置locale
+    state["locale"] = result.locale
     return {"search_query": result.query}
 
 
@@ -237,6 +239,7 @@ def reflection(state: OverallState, config: RunnableConfig) -> ReflectionState:
     formatted_prompt = reflection_instructions.format(
         current_date=current_date,
         research_topic=get_research_topic(state["messages"]),
+        locale=state.get("locale", "en-US"),
         summaries="\n\n---\n\n".join(all_research_results),
     )
     llm = ChatOpenAI(
@@ -246,7 +249,7 @@ def reflection(state: OverallState, config: RunnableConfig) -> ReflectionState:
         base_url=OPENAI_API_BASE,
         api_key=OPENAI_API_KEY,
     )
-    result = llm.with_structured_output(Reflection, method="json_mode").invoke(formatted_prompt)
+    result = llm.with_structured_output(Reflection).invoke(formatted_prompt)
 
     return {
         "is_sufficient": result.is_sufficient,

@@ -9,6 +9,9 @@ class SearchQueryList(BaseModel):
     rationale: str = Field(
         description="A brief explanation of why these queries are relevant to the research topic."
     )
+    locale: str = Field(
+        description="e.g. 'en-US' or 'zh-CN', based on the research topic language"
+    )
 
 
 class Reflection(BaseModel):
