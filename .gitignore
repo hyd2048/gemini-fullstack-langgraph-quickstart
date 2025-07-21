@@ -201,5 +201,5 @@ cython_debug/
 
 backend/.langgraph_api
 
-*.db
+*.db*
 test.py

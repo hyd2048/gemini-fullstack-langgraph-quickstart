@@ -30,7 +30,7 @@ from agent.utils import (
 )
 from langchain_openai import ChatOpenAI
 from loguru import logger
-from agent.rag.retriver import Retriver
+from agent.rag.retriever import Retriever
 
 load_dotenv()
 
@@ -122,10 +122,10 @@ def local_knowledge_search(state: LocalKnowledgeState, config: RunnableConfig) -
     
     try:
         # 初始化本地知识库检索器
-        retriver = Retriver()
+        retriever = Retriever()
         
         # 执行本地知识库检索
-        local_results = retriver(query)
+        local_results = retriever(query)
         
         # 格式化本地知识库结果
         formatted_lines = []
