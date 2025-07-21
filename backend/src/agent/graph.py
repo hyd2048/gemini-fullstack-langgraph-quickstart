@@ -20,14 +20,14 @@ from agent.prompts import (
     reflection_instructions,
     answer_instructions,
 )
-from agent.utils import (
+from agent.utils.utils import (
     get_citations,
     get_research_topic,
     insert_citation_markers,
     resolve_urls,
-    search_with_serpapi,
-    search_with_tavily
+    save_result
 )
+from agent.utils.web_search import search_with_serpapi, search_with_tavily
 from langchain_openai import ChatOpenAI
 from loguru import logger
 from agent.rag.retriever import Retriever
