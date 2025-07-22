@@ -21,7 +21,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--reasoning-model",
-        default="Qwen/Qwen3-8B",
+        default="Qwen/Qwen3-8B",   # tw/npu/DeepSeek-R1
         help="Model for the final answer",
     )
     args = parser.parse_args()

@@ -9,7 +9,7 @@ class Configuration(BaseModel):
     """The configuration for the agent."""
 
     query_generator_model: str = Field(
-        default="Qwen/Qwen3-8B",
+        default="Qwen/Qwen3-8B", # tw/npu/DeepSeek-R1
         metadata={
             "description": "The name of the language model to use for the agent's query generation."
         },
