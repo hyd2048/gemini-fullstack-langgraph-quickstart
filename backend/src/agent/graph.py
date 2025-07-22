@@ -31,6 +31,7 @@ from agent.utils.web_search import search_with_serpapi, search_with_tavily
 from langchain_openai import ChatOpenAI
 from loguru import logger
 from agent.rag.retriever import Retriever
+from agent.utils.summary import summarize_content
 
 load_dotenv()
 
@@ -192,8 +193,9 @@ def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
         title = res.get("title", "")
         href = res.get("url", "")
         body = res.get("content", "")
+        summary = summarize_content(query, body)
 
-        formatted_lines.append(f"[网络搜索] {title}: {body} ({href})")
+        formatted_lines.append(f"[网络搜索] {title}: {summary} ({href})")
         sources_gathered.append({
             "label": title,
             "short_url": href,

@@ -1,0 +1,30 @@
+import os
+from agent.configuration import Configuration
+from agent.prompts import summary_instructions
+from agent.chat.llm import ChatOpenAI
+from dotenv import load_dotenv
+
+load_dotenv()
+
+def summarize_content(query: str, content: str):
+    if not content.strip():
+        return "无内容可供摘要。"
+    config = Configuration()
+
+    llm = ChatOpenAI(
+        model_name=config.answer_model,  
+        api_key=os.getenv("OPENAI_API_KEY"),
+        base_url=os.getenv("OPENAI_API_BASE")
+    )
+
+    try:
+        response = llm(summary_instructions.format(query=query, content=content))
+        return response
+    
+    except Exception as e:
+        return f"[摘要失败] {str(e)}"
+    
+
+
+
+

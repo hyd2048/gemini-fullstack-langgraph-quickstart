@@ -35,6 +35,19 @@ The structure **must exactly match** this schema:
 
 Context: {research_topic}"""
 
+summary_instructions="""
+You are a professional information summarization assistant. Please provide a concise and accurate summary of the following web search result.
+
+# Instructions
+- Maintain accuracy and key information
+- Highlight the information most relevant to the query: "{query}"
+- Use clear and concise English
+- Retain important data, dates, names, and other key details
+- Return only the summary content without additional explanation or formatting
+
+Please generate a summary based on the following material:
+Content: {content}
+"""
 
 reflection_instructions = """
 You are a reflective research assistant reviewing information summaries gathered about the topic: "{research_topic}". Your job is to assess whether the **current context is sufficient** for writing a comprehensive, in-depth report, and if not, identify specific missing dimensions and generate follow-up search queries.
