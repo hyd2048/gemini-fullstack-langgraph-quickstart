@@ -40,6 +40,7 @@ load_dotenv()
 OPENAI_API_BASE = os.getenv("OPENAI_API_BASE")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
+save_path = "test.jsonl"
 
 # Nodes
 def generate_query(state: OverallState, config: RunnableConfig) -> QueryGenerationState:
@@ -155,6 +156,13 @@ def local_knowledge_search(state: LocalKnowledgeState, config: RunnableConfig) -
         
         logger.info(f"Local knowledge search for '{query}' returned {len(local_results)} results")
         
+        save_result(save_path, {
+            "type": "local_knowledge",
+            "query": query,
+            "results": local_results,
+            "id": state.get("id", None),
+        })
+
         return {
             "local_knowledge_result": [modified_text],
             "local_sources_gathered": local_sources_gathered,
@@ -209,6 +217,15 @@ def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
     
     modified_text = "\n".join(formatted_lines) if formatted_lines else f"未找到关于 '{query}' 的网络搜索结果"
     
+    logger.info(f"Web research for '{query}' returned {len(results)} results")
+    
+    save_result(save_path, {
+        "type": "web_search",
+        "query": query,
+        "results": results,
+        "id": state.get("id", None),
+    })
+
     return {
         "sources_gathered": sources_gathered,
         "search_query": [query],
@@ -371,8 +388,15 @@ def finalize_answer(state: OverallState, config: RunnableConfig):
     all_sources.extend(state.get("local_sources_gathered", []))
     all_sources.extend(state.get("sources_gathered", []))
 
+    save_result(save_path, {
+        "type": "final_report",
+        "content": result,
+        "sources": all_sources,
+        "research_topic": get_research_topic(state["messages"]),
+    })
+
     return {
-        "messages": [AIMessage(content=result.content)],
+        "messages": [AIMessage(content=result)],
         "sources_gathered": all_sources,
     }
 
