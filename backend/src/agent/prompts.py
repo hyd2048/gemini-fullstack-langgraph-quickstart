@@ -58,16 +58,15 @@ You must rigorously apply high standards of information sufficiency to determine
 # Instructions
 - The current date is {current_date}.
 - Mark `is_sufficient = true` only if:
-- All key aspects of the research topic are addressed in detail (e.g., history, present, future, stakeholders, quantitative/qualitative data, risks, etc.)
-- The information is comprehensive, reliable, current, and comes from credible sources
-- There are no major ambiguities, contradictions, or missing data
-- The volume and depth of information are sufficient to support a full research report
+    - All key aspects of the research topic are addressed in detail (e.g., history, present, future, stakeholders, quantitative/qualitative data, risks, etc.)
+    - The information is comprehensive, reliable, current, and comes from credible sources
+    - There are no major ambiguities, contradictions, or missing data
+    - The volume and depth of information are sufficient to support a full research report
+- If **any** of the above is not met, then:
+    - Set `is_sufficient = false`
+    - Specify clearly what is missing in `knowledge_gap`
+    - Provide no more than {number_queries} specific follow-up queries in `follow_up_queries`
 - Always use the language base on the user's language or specific request in research topic.
-
-If **any** of the above is not met, then:
-- Set `is_sufficient = false`
-- Specify clearly what is missing in `knowledge_gap`
-- Provide specific follow-up queries in `follow_up_queries`
 
 # Output Format(IMPORTANT)
 Respond in **strict JSON format** with **exactly three keys**: "is_sufficient", "knowledge_gap", and "follow_up_queries".
