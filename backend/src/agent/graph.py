@@ -28,7 +28,8 @@ from agent.utils.utils import (
     save_result
 )
 from agent.utils.web_search import search_with_serpapi, search_with_tavily
-from langchain_openai import ChatOpenAI
+from agent.utils.output_utils import repair_output
+from agent.chat.llm import ChatOpenAI
 from loguru import logger
 from agent.rag.retriever import Retriever
 from agent.utils.summary import summarize_content
@@ -61,11 +62,9 @@ def generate_query(state: OverallState, config: RunnableConfig) -> QueryGenerati
         state["initial_search_query_count"] = configurable.number_of_initial_queries
 
     llm = ChatOpenAI(
-        model=configurable.query_generator_model,
-        temperature=1.0,
-        max_retries=2,
+        model_name=configurable.query_generator_model,
         base_url=OPENAI_API_BASE,
-        api_key=OPENAI_API_KEY,
+        api_key=OPENAI_API_KEY
     )
 
     # Format the prompt
@@ -77,8 +76,13 @@ def generate_query(state: OverallState, config: RunnableConfig) -> QueryGenerati
     )
 
     # Generate the search queries
-    structured_llm = llm.with_structured_output(SearchQueryList)
-    result = structured_llm.invoke(formatted_prompt)
+    raw_output =  repair_output(llm(formatted_prompt))
+    logger.debug(f"Query generation result: {raw_output}")
+
+    try:
+        result = SearchQueryList.model_validate_json(raw_output)
+    except Exception as e:
+        raise ValueError(f"解析大模型输出失败: {e}\n输出内容:\n{raw_output}")
 
     # 设置locale
     state["locale"] = result.locale
@@ -243,15 +247,22 @@ def reflection(state: OverallState, config: RunnableConfig) -> ReflectionState:
         research_topic=get_research_topic(state["messages"]),
         locale=state.get("locale", "en-US"),
         summaries="\n\n---\n\n".join(all_research_results),
+        number_queries=state["initial_search_query_count"]
     )
     llm = ChatOpenAI(
-        model=reasoning_model,
-        temperature=1.0,
-        max_retries=2,
+        model_name=reasoning_model,
         base_url=OPENAI_API_BASE,
-        api_key=OPENAI_API_KEY,
+        api_key=OPENAI_API_KEY
     )
-    result = llm.with_structured_output(Reflection).invoke(formatted_prompt)
+
+    raw_output =  repair_output(llm(formatted_prompt))
+    logger.debug(f"Reflection result: {raw_output}")
+
+    try:
+        result = Reflection.model_validate_json(raw_output)
+    except Exception as e:
+        raise ValueError(f"解析大模型输出失败: {e}\n输出内容:\n{raw_output}")
+    
 
     return {
         "is_sufficient": result.is_sufficient,
@@ -347,13 +358,13 @@ def finalize_answer(state: OverallState, config: RunnableConfig):
     )
 
     llm = ChatOpenAI(
-        model=reasoning_model,
-        temperature=0,
-        max_retries=2,
+        model_name=reasoning_model,
         base_url=OPENAI_API_BASE,
-        api_key=OPENAI_API_KEY,
+        api_key=OPENAI_API_KEY
     )
-    result = llm.invoke(formatted_prompt)
+
+    result = repair_output(llm(formatted_prompt))
+    logger.debug(f"Answer result: {result}")
 
     # 合并所有来源
     all_sources = []
