@@ -15,10 +15,8 @@ You act as a **query planner**, breaking down the user's research topic into dis
 # Instructions
 - Analyze the research topic thoroughly and decompose it into **no more than {number_queries} diverse and non-overlapping queries**.
 - Each query must cover **only one specific angle or aspect**, but collectively the queries should aim for **comprehensive coverage** of the topic.
-- Avoid redundancy. Do not create multiple queries that ask essentially the same thing.
-- Queries should be designed for **automated agents with strong information synthesis capabilities**, so they can be technically precise and even long-form.
+- Avoid redundancy. Do not create multiple queries that ask essentially the same thing. Each query must be **self-contained**, clear, and suitable for direct use in web search or RAG-based information retrieval.
 - Prioritize **up-to-date** and **high-quality** information. Current date: {current_date}.
-- Each query must be **self-contained**, clear, and suitable for direct use in web search or RAG-based information retrieval.
 - Always use the language base on the user's language or specific request in research topic.
 
 # Output Format (IMPORTANT)
@@ -41,7 +39,7 @@ You are a professional information summarization assistant. Please provide a con
 # Instructions
 - Maintain accuracy and key information
 - Highlight the information most relevant to the query: "{query}"
-- Use clear and concise English
+- Use clear and natural language that matches the style of the source text, ensuring clarity without unnecessary simplification.
 - Retain important data, dates, names, and other key details
 - Return only the summary content without additional explanation or formatting
 
@@ -66,6 +64,7 @@ You must rigorously apply high standards of information sufficiency to determine
     - Set `is_sufficient = false`
     - Specify clearly what is missing in `knowledge_gap`
     - Provide no more than {number_queries} specific follow-up queries in `follow_up_queries`
+    -Each query must be **self-contained**, clear, and suitable for direct use in web search or RAG-based information retrieval.
 - Always use the language base on the user's language or specific request in research topic.
 
 # Output Format(IMPORTANT)

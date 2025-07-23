@@ -2,6 +2,7 @@ import os
 from agent.configuration import Configuration
 from agent.prompts import summary_instructions
 from agent.chat.llm import ChatOpenAI
+from agent.utils.output_utils import repair_output
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -18,7 +19,7 @@ def summarize_content(query: str, content: str):
     )
 
     try:
-        response = llm(summary_instructions.format(query=query, content=content))
+        response = repair_output(llm(summary_instructions.format(query=query, content=content)))
         return response
     
     except Exception as e:

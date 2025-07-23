@@ -159,7 +159,7 @@ def local_knowledge_search(state: LocalKnowledgeState, config: RunnableConfig) -
         save_result(save_path, {
             "type": "local_knowledge",
             "query": query,
-            "results": local_results,
+            "results": modified_text,
             "id": state.get("id", None),
         })
 
@@ -222,7 +222,7 @@ def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
     save_result(save_path, {
         "type": "web_search",
         "query": query,
-        "results": results,
+        "results": modified_text,
         "id": state.get("id", None),
     })
 
