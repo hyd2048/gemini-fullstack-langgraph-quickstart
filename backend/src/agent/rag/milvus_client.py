@@ -24,11 +24,11 @@ class MilvusHandler:
         self.base_url = os.getenv("OPENAI_BASE_URL")
         self.api_key = os.getenv("OPENAI_API_KEY")
 
-        self.embdding_model = "BAAI/bge-m3"
-        self.rerank_model = "BAAI/bge-reranker-v2-m3"
+        # self.embdding_model = "BAAI/bge-m3"
+        # self.rerank_model = "BAAI/bge-reranker-v2-m3"
         
-        # self.embdding_model = "tw/gpu/bge-m3"
-        # self.rerank_model = "tw/gpu/bge-reranker-v2-m3"
+        self.embdding_model = "tw/gpu/bge-m3"
+        self.rerank_model = "tw/gpu/bge-reranker-v2-m3"
         
         self.client = MilvusClient("./agent/rag/DeepResearch.db")
         
