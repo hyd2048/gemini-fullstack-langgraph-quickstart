@@ -40,7 +40,7 @@ load_dotenv()
 OPENAI_API_BASE = os.getenv("OPENAI_API_BASE")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-save_path = "test.jsonl"
+save_path = "test/test.jsonl"
 
 # Nodes
 def generate_query(state: OverallState, config: RunnableConfig) -> QueryGenerationState:
