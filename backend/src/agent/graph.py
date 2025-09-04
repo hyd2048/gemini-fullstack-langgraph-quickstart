@@ -16,9 +16,10 @@ from agent.state import (
 from agent.configuration import Configuration
 from agent.prompts import (
     get_current_date,
-    query_writer_instructions,
+    background_investigation_instructions,
+    planer_instructions,
     reflection_instructions,
-    answer_instructions,
+    repoter_instructions,
 )
 from agent.utils.utils import (
     get_citations,
@@ -43,7 +44,63 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 save_path = "test/test.jsonl"
 
 # Nodes
-def generate_query(state: OverallState, config: RunnableConfig) -> QueryGenerationState:
+def background_investigation(state: OverallState, config: RunnableConfig) -> OverallState:
+    """LangGraph node that performs background investigation on the User's question."""
+    configurable = Configuration.from_runnable_config(config)
+
+    # check for custom initial search query count
+    if state.get("initial_search_query_count") is None:
+        state["initial_search_query_count"] = configurable.number_of_initial_queries
+
+    llm = ChatOpenAI(
+        model_name=configurable.query_generator_model,
+        base_url=OPENAI_API_BASE,
+        api_key=OPENAI_API_KEY
+    )
+
+    # Format the prompt
+    current_date = get_current_date()
+    formatted_prompt = background_investigation_instructions.format(
+        current_date=current_date,
+        research_topic=get_research_topic(state["messages"]),
+        number_queries=state["initial_search_query_count"],
+    )
+
+    # Generate the search queries
+    raw_output =  repair_output(llm(formatted_prompt))
+    logger.debug(f"Background investigation query generation result: {raw_output}")
+
+    try:
+        result = SearchQueryList.model_validate_json(raw_output)
+    except Exception as e:
+        raise ValueError(f"解析大模型输出失败: {e}\n输出内容:\n{raw_output}")
+
+    # 设置locale
+    state["locale"] = result.locale
+
+    # 保存调查问题
+    return {"investigation_questions": result.query}
+
+
+def background_research(state: OverallState, config: RunnableConfig) -> OverallState:
+    """对背景调查问题进行本地 + 网络检索"""
+
+    background_results = []
+    
+    for q in state.get("investigation_questions", []):
+        local_res = local_knowledge_search({"search_query": q, "id": "local"}, config)
+        web_res = web_research({"search_query": q, "id": "web"}, config)
+        
+        background_results.append({
+            "question": q,
+            "local": local_res,
+            "web": web_res
+        })
+
+    return {"background_results": background_results}
+
+
+def planer(state: OverallState, config: RunnableConfig) -> QueryGenerationState:
     """LangGraph node that generates search queries based on the User's question.
 
     Uses the configured LLM to create optimized search queries for web research
@@ -70,10 +127,18 @@ def generate_query(state: OverallState, config: RunnableConfig) -> QueryGenerati
 
     # Format the prompt
     current_date = get_current_date()
-    formatted_prompt = query_writer_instructions.format(
+
+    # 将 background_results 转为文本上下文
+    background_results = "\n".join([
+        f"问题: {r['question']}\n本地检索: {r['local']}\n网络检索: {r['web']}"
+        for r in state.get("background_results", [])
+    ])
+
+    formatted_prompt = planer_instructions.format(
         current_date=current_date,
         research_topic=get_research_topic(state["messages"]),
         number_queries=state["initial_search_query_count"],
+        background_results=background_results
     )
 
     # Generate the search queries
@@ -304,7 +369,7 @@ def evaluate_research(
         config: Configuration for the runnable, including max_research_loops setting
 
     Returns:
-        String literal indicating the next node to visit ("research" or "finalize_answer")
+        String literal indicating the next node to visit ("research" or "repoter")
     """
     configurable = Configuration.from_runnable_config(config)
     max_research_loops = (
@@ -313,7 +378,7 @@ def evaluate_research(
         else configurable.max_research_loops
     )
     if state["is_sufficient"] or state["research_loop_count"] >= max_research_loops:
-        return "finalize_answer"
+        return "repoter"
     else:
         # 为后续查询创建并行任务
         research_tasks = []
@@ -345,7 +410,7 @@ def evaluate_research(
         return research_tasks
 
 
-def finalize_answer(state: OverallState, config: RunnableConfig):
+def repoter(state: OverallState, config: RunnableConfig):
     """LangGraph node that finalizes the research summary.
 
     Prepares the final output by deduplicating and formatting sources, then
@@ -368,7 +433,7 @@ def finalize_answer(state: OverallState, config: RunnableConfig):
 
     # Format the prompt
     current_date = get_current_date()
-    formatted_prompt = answer_instructions.format(
+    formatted_prompt = repoter_instructions.format(
         current_date=current_date,
         research_topic=get_research_topic(state["messages"]),
         summaries="\n---\n\n".join(all_research_results),
@@ -405,19 +470,23 @@ def finalize_answer(state: OverallState, config: RunnableConfig):
 builder = StateGraph(OverallState, config_schema=Configuration)
 
 # Define the nodes we will cycle between
-builder.add_node("generate_query", generate_query)
+builder.add_node("background_investigation", background_investigation)
+builder.add_node("background_research", background_research)
+builder.add_node("planer", planer)
 builder.add_node("local_knowledge_search", local_knowledge_search)
 builder.add_node("web_research", web_research)
 builder.add_node("reflection", reflection)
-builder.add_node("finalize_answer", finalize_answer)
+builder.add_node("repoter", repoter)
 
 # Set the entrypoint as `generate_query`
 # This means that this node is the first one called
-builder.add_edge(START, "generate_query")
+builder.add_edge(START, "background_investigation")
+builder.add_edge("background_investigation", "background_research")
+builder.add_edge("background_research", "planer")
 
 # Add conditional edge to continue with search queries in parallel branches
 builder.add_conditional_edges(
-    "generate_query", continue_to_research, ["local_knowledge_search", "web_research"]
+    "planer", continue_to_research, ["local_knowledge_search", "web_research"]
 )
 
 # Both local knowledge and web research go to reflection
@@ -426,10 +495,10 @@ builder.add_edge("web_research", "reflection")
 
 # Evaluate the research
 builder.add_conditional_edges(
-    "reflection", evaluate_research, ["local_knowledge_search", "web_research", "finalize_answer"]
+    "reflection", evaluate_research, ["local_knowledge_search", "web_research", "repoter"]
 )
 
 # Finalize the answer
-builder.add_edge("finalize_answer", END)
+builder.add_edge("repoter", END)
 
 graph = builder.compile(name="hybrid-search-agent")

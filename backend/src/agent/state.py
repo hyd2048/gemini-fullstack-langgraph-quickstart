@@ -23,6 +23,8 @@ class OverallState(TypedDict):
     research_loop_count: int
     reasoning_model: str
     locale: str
+    investigation_questions: list
+    background_results: list
 
 
 class ReflectionState(TypedDict):
