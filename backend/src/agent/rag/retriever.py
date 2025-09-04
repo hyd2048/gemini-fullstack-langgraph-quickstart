@@ -39,8 +39,8 @@ class Retriever():
         all_search_result = []
         for hits in search_results:
             for hit in hits:
-                if hit.score < self.threshold:
-                    continue
+                # if hit.score < self.threshold:
+                #     continue
                 all_search_result.append(
                     {
                         "file_name": hit.entity.get("file_name", ""),
@@ -66,18 +66,18 @@ class Retriever():
             key=lambda x: x["index"]
         )]
 
-        all_search_result_ = []
-        for rerank_score, one_search_result in zip(rerank_scores, embedding_result):
+        # 将 rerank 分数加入原始结果
+        for one_search_result, rerank_score in zip(embedding_result, rerank_scores):
             one_search_result["score"] = rerank_score
-            all_search_result_.append(one_search_result)
-                
-        sorted_result = sorted(all_search_result_, key=lambda x: x['score'], reverse=True)
 
-        for one_save_result in sorted_result:
-            if len(all_save_result) == self.topN:
-                break
-                
-            all_save_result.append(one_save_result)
+        # 根据 THRESHOLD 过滤
+        filtered_results = [
+            r for r in embedding_result if r["score"] >= self.threshold
+        ]
+
+        # 排序并取 topN
+        sorted_result = sorted(filtered_results, key=lambda x: x["score"], reverse=True)
+        all_save_result = sorted_result[:self.topN]
         
         return all_save_result
 
