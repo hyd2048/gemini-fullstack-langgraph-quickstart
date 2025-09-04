@@ -24,7 +24,7 @@ llm = ChatOpenAI(
 
 
 human_report = read_json("eval/eval_dataset.json").get("human_report")
-model_report = read_json("eval/model_result.json").get("content")
+model_report = read_json("eval/model_result.json").get("model_report")
 
 prompt = eval_prompt.format(human_report=human_report, model_report=model_report)
 response = llm.stream_chat(prompt)

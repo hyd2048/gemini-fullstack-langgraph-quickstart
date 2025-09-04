@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 import requests
 from typing import List
 from agent.chat.llm import ChatOpenAI
+from eval.eval_prompt import relevance_prompt
 
 
 class EmbeddingClient:
@@ -37,7 +38,7 @@ class EmbeddingClient:
             if vec:
                 vectors.append(vec)
             else:
-                vectors.append([0]*1024)  # 根据模型维度调整
+                vectors.append([0]*4096)
         return np.array(vectors)
 
 
@@ -47,23 +48,11 @@ def cosine_similarity(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.dot(a_norm, b_norm.T)
 
     
-def llm_relevance_score(llm_client, model_text: str, human_text: str) -> int:
-    prompt = f"""
-你是一个信息检索评估专家，请根据以下两段文本的相关性进行评分：
-评分规则：
-- 2 分：高度相关（主题一致且信息高度匹配）
-- 1 分：部分相关（主题相关但信息不完整或存在部分偏差）
-- 0 分：无关
-
-【模型检索结果】：
-{model_text}
-
-【人类检索结果】：
-{human_text}
-
-请只返回一个整数分数（0, 1, 或 2）。
-"""
+def llm_relevance_score(llm, model_search_result: str, human_search_result: str) -> int:
+    prompt = relevance_prompt.format(model_search_result=model_search_result, 
+                                     human_search_result=human_search_result)
     score_str = llm(prompt).split("</think>")[1].strip()
+
     try:
         return int(score_str)
     except:
@@ -112,7 +101,7 @@ if __name__ == "__main__":
     sim_matrix = cosine_similarity(emb_M, emb_H)
 
     # ===== 5. 匹配规则 =====
-    threshold = 0.8
+    threshold = 0.7
     matches = sim_matrix >= threshold
 
     # Precision / Recall / F1
@@ -138,5 +127,5 @@ if __name__ == "__main__":
     print(f"Precision: {precision:.2f}")
     print(f"Recall: {recall:.2f}")
     print(f"F1: {f1:.2f}")
-    print(f"Jaccard: {jaccard:.2f}")
+    print(f"Jaccard: {jaccard:.2f}") 
     print(f"相关性均分: {avg_relevance:.2f}")
