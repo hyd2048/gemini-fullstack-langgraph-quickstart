@@ -203,3 +203,4 @@ backend/.langgraph_api
 
 *.db*
 test/
+backend/src/eval/model_result.json
