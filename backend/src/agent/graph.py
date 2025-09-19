@@ -1,3 +1,4 @@
+import json
 import os
 from agent.tools_and_schemas import SearchQueryList, Reflection
 from dotenv import load_dotenv
@@ -41,6 +42,9 @@ load_dotenv()
 OPENAI_API_BASE = os.getenv("OPENAI_API_BASE")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
+OPENROUTER_API_BASE = os.getenv("OpenRouter_BASE_URL")
+OPENROUTER_API_KEY = os.getenv("OpenRouter_API_KEY") 
+
 save_path = "test/test.jsonl"
 
 # Nodes
@@ -54,8 +58,8 @@ def background_investigation(state: OverallState, config: RunnableConfig) -> Ove
 
     llm = ChatOpenAI(
         model_name=configurable.query_generator_model,
-        base_url=OPENAI_API_BASE,
-        api_key=OPENAI_API_KEY
+        base_url=OPENROUTER_API_BASE,
+        api_key=OPENROUTER_API_KEY
     )
 
     # Format the prompt
@@ -121,8 +125,8 @@ def planer(state: OverallState, config: RunnableConfig) -> QueryGenerationState:
 
     llm = ChatOpenAI(
         model_name=configurable.query_generator_model,
-        base_url=OPENAI_API_BASE,
-        api_key=OPENAI_API_KEY
+        base_url=OPENROUTER_API_BASE,
+        api_key=OPENROUTER_API_KEY
     )
 
     # Format the prompt
@@ -217,7 +221,7 @@ def local_knowledge_search(state: LocalKnowledgeState, config: RunnableConfig) -
                 "type": "local"
             })
         
-        modified_text = "\n".join(formatted_lines) if formatted_lines else f"未在本地知识库中找到关于 '{query}' 的相关信息"
+        modified_text = "\n".join(formatted_lines) if formatted_lines else ""
         
         logger.info(f"Local knowledge search for '{query}' returned {len(local_results)} results")
         
@@ -333,8 +337,8 @@ def reflection(state: OverallState, config: RunnableConfig) -> ReflectionState:
     )
     llm = ChatOpenAI(
         model_name=reasoning_model,
-        base_url=OPENAI_API_BASE,
-        api_key=OPENAI_API_KEY
+        base_url=OPENROUTER_API_BASE,
+        api_key=OPENROUTER_API_KEY
     )
 
     raw_output =  repair_output(llm(formatted_prompt))
@@ -426,10 +430,24 @@ def repoter(state: OverallState, config: RunnableConfig):
     configurable = Configuration.from_runnable_config(config)
     reasoning_model = state.get("reasoning_model") or configurable.answer_model
 
-    # 合并本地知识库和网络搜索结果
+    
     all_research_results = []
+    
+    # 合并本地知识库和网络搜索结果
     all_research_results.extend(state.get("local_knowledge_result", []))
     all_research_results.extend(state.get("web_research_result", []))
+
+    # 添加背景调查结果
+    for item in state.get("background_results", []):
+        # 添加local_knowledge_result
+        local_result = item['local']['local_knowledge_result']
+        if local_result and local_result[0]:
+            all_research_results.extend(local_result)
+    
+        # 添加web_research_result
+        web_result = item['web']['web_research_result']
+        if web_result and web_result[0]:
+            all_research_results.extend(web_result)
 
     # Format the prompt
     current_date = get_current_date()
@@ -441,12 +459,16 @@ def repoter(state: OverallState, config: RunnableConfig):
 
     llm = ChatOpenAI(
         model_name=reasoning_model,
-        base_url=OPENAI_API_BASE,
-        api_key=OPENAI_API_KEY
+        base_url=OPENROUTER_API_BASE,
+        api_key=OPENROUTER_API_KEY
     )
 
     result = repair_output(llm(formatted_prompt))
     logger.debug(f"Answer result: {result}")
+    try:
+        result_dict = json.loads(result)
+    except Exception as e:
+        raise ValueError(f"解析大模型输出失败: {e}\n输出内容:\n{result}")
 
     # 合并所有来源
     all_sources = []
@@ -455,7 +477,7 @@ def repoter(state: OverallState, config: RunnableConfig):
 
     save_result(save_path, {
         "type": "final_report",
-        "content": result,
+        "content": result_dict.get("report", ""),
         "sources": all_sources,
         "research_topic": get_research_topic(state["messages"]),
     })

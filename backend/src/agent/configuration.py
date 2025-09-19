@@ -9,21 +9,21 @@ class Configuration(BaseModel):
     """The configuration for the agent."""
 
     query_generator_model: str = Field(
-        default="tw/npu/Qwen3-32B", # Qwen/Qwen3-8B
+        default="deepseek/deepseek-chat-v3.1:free", 
         metadata={
             "description": "The name of the language model to use for the agent's query generation."
         },
     )
 
     reflection_model: str = Field(
-        default="tw/npu/Qwen3-32B",
+        default="deepseek/deepseek-chat-v3.1:free",
         metadata={
             "description": "The name of the language model to use for the agent's reflection."
         },
     )
 
     answer_model: str = Field(
-        default="tw/npu/Qwen3-32B",
+        default="deepseek/deepseek-chat-v3.1:free",
         metadata={
             "description": "The name of the language model to use for the agent's answer."
         },

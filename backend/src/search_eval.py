@@ -38,7 +38,8 @@ class EmbeddingClient:
             if vec:
                 vectors.append(vec)
             else:
-                vectors.append([0]*4096)
+                print("Embedding failed for:", t)
+                vectors.append([0]*1024)
         return np.array(vectors)
 
 
