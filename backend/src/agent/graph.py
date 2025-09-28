@@ -1,5 +1,6 @@
 import json
 import os
+import asyncio
 from agent.tools_and_schemas import SearchQueryList, Reflection
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage
@@ -31,6 +32,7 @@ from agent.utils.utils import (
 )
 from agent.utils.web_search import search_with_serpapi, search_with_tavily
 from agent.utils.output_utils import repair_output
+from agent.utils.crawl import crawl_tool
 from agent.chat.llm import ChatOpenAI
 from loguru import logger
 from agent.rag.retriever import Retriever
@@ -252,19 +254,26 @@ def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
     configurable = Configuration.from_runnable_config(config)
     query = state["search_query"]
     
-    # 获取 Tavily API Key
-    search_api_key = os.getenv("TAVILY_API_KEY")
+    # # 获取 Tavily API Key
+    # search_api_key = os.getenv("TAVILY_API_KEY")
+
+    # 获取Serp API Key
+    search_api_key = os.getenv("SERPAPI_API_KEY")
 
     if not search_api_key:
-        logger.error("API key not found. Please set TAVILY_API_KEY environment variable.")
+        logger.error("Search API key not found.")
         return {
             "sources_gathered": [],
             "search_query": [query],
             "web_research_result": [f"搜索配置错误：无法执行查询 '{query}'"],
         }
     
-    # 执行 Tavily 搜索
-    results = search_with_tavily(query, search_api_key)
+    # # 执行 Tavily 搜索
+    # results = search_with_tavily(query, search_api_key)
+
+    # 执行 SerpAPI 搜索
+    results = search_with_serpapi(query, search_api_key, "Bing")
+    
     
     # 格式化搜索结果
     formatted_lines = []
@@ -272,8 +281,20 @@ def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
 
     for res in results:
         title = res.get("title", "")
-        href = res.get("url", "")
-        body = res.get("content", "")
+
+        # # Tavily 搜索
+        # href = res.get("url", "")
+
+        # SerpAPI 搜索
+        href = res.get("link", "")
+        
+        # 异步爬取网页内容
+        body = asyncio.run(crawl_tool(href))
+
+        if len(body) < 50:
+            # body = res.get("content", "")
+            body = res.get("snippet", "")
+
         summary = summarize_content(query, body)
 
         formatted_lines.append(f"[网络搜索] {title}: {summary} ({href})")

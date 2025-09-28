@@ -116,6 +116,11 @@ if __name__ == "__main__":
     union = len(M) + len(H) - intersection
     jaccard = intersection / union
 
+    print(f"Precision: {precision:.2f}")
+    print(f"Recall: {recall:.2f}")
+    print(f"F1: {f1:.2f}")
+    print(f"Jaccard: {jaccard:.2f}") 
+
     # LLM 相关性评分
     llm_scores = []
     for i in range(len(M)):
@@ -124,9 +129,4 @@ if __name__ == "__main__":
         llm_scores.append(score)
     avg_relevance = np.mean(llm_scores)
 
-    # ===== 6. 输出结果 =====
-    print(f"Precision: {precision:.2f}")
-    print(f"Recall: {recall:.2f}")
-    print(f"F1: {f1:.2f}")
-    print(f"Jaccard: {jaccard:.2f}") 
     print(f"相关性均分: {avg_relevance:.2f}")
