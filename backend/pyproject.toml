@@ -1,9 +1,9 @@
 [project]
-name = "agent"
+name = "deepresearch"
 version = "0.0.1"
-description = "Backend for the LangGraph agent"
+description = "Backend for the LangGraph DeepResearch"
 authors = [
-    { name = "Philipp Schmid", email = "schmidphilipp1995@gmail.com" },
+    { name = "hyd2048", email = "ydhe2048@gmail.com" },
 ]
 readme = "README.md"
 license = { text = "MIT" }
@@ -18,6 +18,14 @@ dependencies = [
     "langgraph-api",
     "fastapi",
     "google-genai",
+    "transformers == 4.51.3",
+    "openai == 1.78.1",
+    "dotenv",
+    "loguru",
+    "pymilvus",
+    "crawl4ai",
+    "asyncio",
+    "json_repair",
 ]
 
 
