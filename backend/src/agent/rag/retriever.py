@@ -1,8 +1,8 @@
-from agent.rag.milvus_client import MilvusHandler
+from src.agent.rag.milvus_client import MilvusHandler
 import json
 from loguru import logger
 from typing import List, Dict
-from agent.rag.rag_config import COLLECTION_NAME, THRESHOLD, TOPK, TOPN
+from src.agent.rag.rag_config import COLLECTION_NAME, THRESHOLD, TOPK, TOPN
 
 
 class Retriever():

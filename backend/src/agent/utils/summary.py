@@ -1,8 +1,8 @@
 import os
-from agent.configuration import Configuration
-from agent.prompts import summary_instructions
-from agent.chat.llm import ChatOpenAI
-from agent.utils.output_utils import repair_output
+from src.agent.configuration import Configuration
+from src.agent.prompts import summary_instructions
+from src.agent.chat.llm import ChatOpenAI
+from src.agent.utils.output_utils import repair_output
 from dotenv import load_dotenv
 
 load_dotenv()

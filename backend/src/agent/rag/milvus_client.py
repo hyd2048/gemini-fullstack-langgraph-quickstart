@@ -1,7 +1,7 @@
 from loguru import logger
 from pymilvus import MilvusClient, DataType
 from pymilvus.exceptions import MilvusException
-from agent.rag.milvus_config import custom_schema_template,  custom_index_template
+from src.agent.rag.milvus_config import custom_schema_template,  custom_index_template
 import requests
 from typing import List, Dict
 from dotenv import load_dotenv
@@ -30,7 +30,7 @@ class MilvusHandler:
         self.embdding_model = "tw/gpu/bge-m3"
         self.rerank_model = "tw/gpu/bge-reranker-v2-m3"
         
-        self.client = MilvusClient("./agent/rag/DeepResearch.db")
+        self.client = MilvusClient("./src/agent/rag/DeepResearch.db")
         
     def create_collection(self, ) -> None:
         if self.collection_name in self.client.list_collections():

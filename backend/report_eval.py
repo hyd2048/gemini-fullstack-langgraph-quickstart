@@ -1,8 +1,8 @@
 import json
 import os
 from dotenv import load_dotenv
-from agent.chat.llm import ChatOpenAI
-from eval.eval_prompt import eval_prompt
+from src.agent.chat.llm import ChatOpenAI
+from src.eval.eval_prompt import eval_prompt
 
 load_dotenv()
 
@@ -23,8 +23,8 @@ llm = ChatOpenAI(
     )
 
 
-human_report = read_json("eval/eval_dataset.json").get("human_report")
-model_report = read_json("eval/model_result.json").get("model_report")
+human_report = read_json("src/eval/eval_dataset.json").get("human_report")
+model_report = read_json("src/eval/model_result.json").get("model_report")
 
 prompt = eval_prompt.format(human_report=human_report, model_report=model_report)
 response = llm.stream_chat(prompt)

@@ -4,8 +4,8 @@ import os
 from dotenv import load_dotenv
 import requests
 from typing import List
-from agent.chat.llm import ChatOpenAI
-from eval.eval_prompt import relevance_prompt
+from src.agent.chat.llm import ChatOpenAI
+from src.eval.eval_prompt import relevance_prompt
 
 
 class EmbeddingClient:
@@ -87,8 +87,8 @@ if __name__ == "__main__":
     )
 
     # ====== 2. 数据准备 ======
-    search_result = read_json("eval/eval_dataset.json").get("search_result")
-    model_search_result = read_json("eval/model_result.json").get("model_search_result")
+    search_result = read_json("src/eval/eval_dataset.json").get("search_result")
+    model_search_result = read_json("src/eval/model_result.json").get("model_search_result")
 
     # 把 key 和内容合并，形成用于语义匹配的文本
     H = [f"{k} {v}" for k, v in search_result.items()]

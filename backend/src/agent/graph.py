@@ -1,42 +1,42 @@
 import json
 import os
 import asyncio
-from agent.tools_and_schemas import SearchQueryList, Reflection
+from src.agent.tools_and_schemas import SearchQueryList, Reflection
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage
 from langgraph.types import Send
 from langgraph.graph import StateGraph
 from langgraph.graph import START, END
 from langchain_core.runnables import RunnableConfig
-from agent.state import (
+from src.agent.state import (
     OverallState,
     QueryGenerationState,
     ReflectionState,
     WebSearchState,
     LocalKnowledgeState,
 )
-from agent.configuration import Configuration
-from agent.prompts import (
+from src.agent.configuration import Configuration
+from src.agent.prompts import (
     get_current_date,
     background_investigation_instructions,
     planer_instructions,
     reflection_instructions,
     repoter_instructions,
 )
-from agent.utils.utils import (
+from src.agent.utils.utils import (
     get_citations,
     get_research_topic,
     insert_citation_markers,
     resolve_urls,
     save_result
 )
-from agent.utils.web_search import search_with_serpapi, search_with_tavily
-from agent.utils.output_utils import repair_output
-from agent.utils.crawl import crawl_tool
-from agent.chat.llm import ChatOpenAI
+from src.agent.utils.web_search import search_with_serpapi, search_with_tavily
+from src.agent.utils.output_utils import repair_output
+from src.agent.utils.crawl import crawl_tool
+from src.agent.chat.llm import ChatOpenAI
 from loguru import logger
-from agent.rag.retriever import Retriever
-from agent.utils.summary import summarize_content
+from src.agent.rag.retriever import Retriever
+from src.agent.utils.summary import summarize_content
 
 load_dotenv()
 
@@ -47,7 +47,7 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 OPENROUTER_API_BASE = os.getenv("OpenRouter_BASE_URL")
 OPENROUTER_API_KEY = os.getenv("OpenRouter_API_KEY") 
 
-save_path = "test/test.jsonl"
+save_path = "src/test/test.jsonl"
 
 # Nodes
 def background_investigation(state: OverallState, config: RunnableConfig) -> OverallState:
@@ -254,11 +254,11 @@ def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
     configurable = Configuration.from_runnable_config(config)
     query = state["search_query"]
     
-    # # 获取 Tavily API Key
-    # search_api_key = os.getenv("TAVILY_API_KEY")
+    # 获取 Tavily API Key
+    search_api_key = os.getenv("TAVILY_API_KEY")
 
-    # 获取Serp API Key
-    search_api_key = os.getenv("SERPAPI_API_KEY")
+    # # 获取Serp API Key
+    # search_api_key = os.getenv("SERPAPI_API_KEY")
 
     if not search_api_key:
         logger.error("Search API key not found.")
@@ -268,11 +268,11 @@ def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
             "web_research_result": [f"搜索配置错误：无法执行查询 '{query}'"],
         }
     
-    # # 执行 Tavily 搜索
-    # results = search_with_tavily(query, search_api_key)
+    # 执行 Tavily 搜索
+    results = search_with_tavily(query, search_api_key)
 
-    # 执行 SerpAPI 搜索
-    results = search_with_serpapi(query, search_api_key, "Bing")
+    # # 执行 SerpAPI 搜索
+    # results = search_with_serpapi(query, search_api_key, "Bing")
     
     
     # 格式化搜索结果
@@ -282,18 +282,18 @@ def web_research(state: WebSearchState, config: RunnableConfig) -> OverallState:
     for res in results:
         title = res.get("title", "")
 
-        # # Tavily 搜索
-        # href = res.get("url", "")
+        # Tavily 搜索
+        href = res.get("url", "")
 
-        # SerpAPI 搜索
-        href = res.get("link", "")
+        # # SerpAPI 搜索
+        # href = res.get("link", "")
         
         # 异步爬取网页内容
         body = asyncio.run(crawl_tool(href))
 
         if len(body) < 50:
-            # body = res.get("content", "")
-            body = res.get("snippet", "")
+            body = res.get("content", "")
+            # body = res.get("snippet", "")
 
         summary = summarize_content(query, body)
 
