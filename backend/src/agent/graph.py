@@ -60,8 +60,8 @@ def background_investigation(state: OverallState, config: RunnableConfig) -> Ove
 
     llm = ChatOpenAI(
         model_name=configurable.query_generator_model,
-        base_url=OPENROUTER_API_BASE,
-        api_key=OPENROUTER_API_KEY
+        base_url=OPENAI_API_BASE,
+        api_key=OPENAI_API_KEY
     )
 
     # Format the prompt
@@ -127,8 +127,8 @@ def planer(state: OverallState, config: RunnableConfig) -> QueryGenerationState:
 
     llm = ChatOpenAI(
         model_name=configurable.query_generator_model,
-        base_url=OPENROUTER_API_BASE,
-        api_key=OPENROUTER_API_KEY
+        base_url=OPENAI_API_BASE,
+        api_key=OPENAI_API_KEY
     )
 
     # Format the prompt
@@ -358,8 +358,8 @@ def reflection(state: OverallState, config: RunnableConfig) -> ReflectionState:
     )
     llm = ChatOpenAI(
         model_name=reasoning_model,
-        base_url=OPENROUTER_API_BASE,
-        api_key=OPENROUTER_API_KEY
+        base_url=OPENAI_API_BASE,
+        api_key=OPENAI_API_KEY
     )
 
     raw_output =  repair_output(llm(formatted_prompt))
@@ -480,8 +480,8 @@ def repoter(state: OverallState, config: RunnableConfig):
 
     llm = ChatOpenAI(
         model_name=reasoning_model,
-        base_url=OPENROUTER_API_BASE,
-        api_key=OPENROUTER_API_KEY
+        base_url=OPENAI_API_BASE,
+        api_key=OPENAI_API_KEY
     )
 
     result = repair_output(llm(formatted_prompt))

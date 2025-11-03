@@ -14,8 +14,8 @@ def summarize_content(query: str, content: str):
 
     llm = ChatOpenAI(
         model_name=config.answer_model,  
-        api_key=os.getenv("OpenRouter_API_KEY"),
-        base_url=os.getenv("OpenRouter_BASE_URL")
+        api_key=os.getenv("OPENAI_API_KEY"),
+        base_url=os.getenv("OPENAI_BASE_URL")
     )
 
     try:
